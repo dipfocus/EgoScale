@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "egoscale"
+version = "0.1.0"
+description = "Stage 1 motion recovery framework for EgoScale"
+requires-python = ">=3.12"
+dependencies = ["matplotlib>=3.8"]
+
+[project.scripts]
+egoscale-stage1 = "egoscale.stage1.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]

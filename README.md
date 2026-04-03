@@ -128,3 +128,77 @@
 
 - 论文主文明确写了使用现成的 `SLAM` 和手部姿态估计流程，但没有给出具体实现名称。
 - 附录中的手部重定向细节提到 `URDF` 约束、`CasADi`、`IPOPT`、上一帧 warm start，以及指数平滑。
+
+## 当前代码框架
+
+仓库现在已经补上了阶段 1 的代码骨架，目录在 [`src/egoscale/stage1`](src/egoscale/stage1)。
+
+- `ingest`：视频合法性检查、`ffprobe` 元数据读取、`clip_id` 和输入指纹生成
+- `decode`：`ffmpeg` 解码器
+- `camera_tracking`：相机轨迹后端接口和基于 `OpenCV` 的单目视觉里程计实现
+- `hand_tracking`：手部姿态后端接口和基于 `OpenCV` 的轮廓/肤色检测实现
+- `normalize`：对齐到统一 `frame_id` 时间轴并补缺失占位
+- `qc`：基础质量指标和 `accept/review/reject` 判定
+- `exporter`：导出 `metadata.json`、`camera_poses.jsonl`、`hand_poses.jsonl`、`qc.json`
+- `pipeline` / `cli`：单视频和批处理入口
+
+当前真正可直接运行的是视频探测与解码层：
+
+- 元数据读取默认走 `ffprobe`
+- 帧导出默认走 `ffmpeg`
+- 相机轨迹默认走 `opencv` 后端，基于 `ORB` 特征匹配、`Essential Matrix` 和 `recoverPose`
+- 手部姿态默认走 `opencv` 后端，基于肤色分割、轮廓提取和关键点拟合
+
+## 运行方式
+
+先安装本地包：
+
+```bash
+python3 -m pip install -e .
+```
+
+单视频运行：
+
+```bash
+egoscale-stage1 single path/to/clip.mp4 --artifacts-root artifacts/stage1
+```
+
+批处理运行：
+
+```bash
+egoscale-stage1 batch path/to/manifest.jsonl --artifacts-root artifacts/stage1
+```
+
+相机轨迹可视化：
+
+```bash
+egoscale-stage1 plot-camera artifacts/stage1/<clip_id>/camera_poses.jsonl
+```
+
+默认会输出到：
+
+```text
+artifacts/stage1/<clip_id>/plots/camera_trajectory.png
+artifacts/stage1/<clip_id>/plots/camera_trajectory.txt
+```
+
+`manifest.jsonl` 每行一个样本，最小格式如下：
+
+```json
+{"video_path": "data/demo.mp4", "clip_id": "demo_clip"}
+```
+
+如果视频有已知内参，建议在 manifest 中附带 `camera_intrinsics`，相机轨迹恢复会优先使用它；否则后端会按图像尺寸构造一个近似 pinhole 模型：
+
+```json
+{
+  "video_path": "data/demo.mp4",
+  "clip_id": "demo_clip",
+  "camera_intrinsics": {
+    "fx": 950.0,
+    "fy": 950.0,
+    "cx": 640.0,
+    "cy": 360.0
+  }
+}
+```
